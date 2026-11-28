@@ -30,6 +30,10 @@
       .sort((a, b) => b.votes - a.votes || (a.number ?? 99) - (b.number ?? 99));
     list.forEach((c, i) => (c.leading = total > 0 && i < seats));
     const progress = unit.stations ? Math.min(1, unit.reported / unit.stations) : 0;
+    // 中選會的當選標記沒抓到時：全部票所開完，就依得票排名前 N 名算當選
+    if (!elected.size && progress >= 1 && total > 0) {
+      list.slice(0, seats).forEach((c) => { c.elected = true; c.electedByCount = true; elected.add(c.name); });
+    }
     return { list, total, progress, reported: unit.reported || 0, stations: unit.stations || 0,
       done: progress >= 1 && elected.size >= Math.min(seats, list.length) };
   }
