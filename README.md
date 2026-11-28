@@ -7,7 +7,8 @@
 - `js/app.js`：互動地圖（全臺縣市 → 議員選區、席次圓點、對話框、側欄）
 - `js/api.js`：資料存取層，`API.config.mode` 改為 `"http"` 即改接後端
 - `js/live.js`：即時開票。每分鐘讀 `data/live.json`；網址加 `?sim=1` 改播模擬開票（見下方）
-- `data/live.json`：開票資料（投票日前為空，網站不顯示「開票」分頁）；`data/live.sample.json` 為格式範例
+- `tools/live_fetch.py`：開票當晚在自己電腦上跑，抓中選會資料轉成 `data/live.json`，有變動才 push（見下方「開票當晚」）
+- `data/live.json`：開票資料（投票日前為空，「開票」分頁顯示「開票尚未開始」）；`data/live.sample.json` 為格式範例
 - `js/mock-api.js`：暫時後端。讀 `data/real/elections.json` 與 `data/predictions.json` 組出 API 回應；回傳格式即為正式 API 規格
 - `data/candidates_2026/<縣市代碼>.txt`：2026 登記參選人（選區|姓名|政黨，縣市長以「市長」為選區），取自島民觀察室 formosaobservatory.com（中選會登記名冊，截至 2026-10-08），再扣除中選會 2026-10-16 資格審定未通過的 10 名議員參選人（見 `data/candidates_2026/REMOVED.md`）。目前議員 1,492 人、縣市長 81 人，與中選會審定通過人數相符
 - `data/electors_2026.json`、`data/electors_2026.csv`：2026 各縣市與各議員選區選舉人數。含 2022 實際、2024 實際（依 2026 選區範圍重新加總）與 2026 估計；中選會 11/25 公告正式數字後填入 `official2026`。由 `tools/build_electors.py` 產生（方法寫在檔頭）
@@ -50,7 +51,7 @@
 - 現任議員 = 2022 年當選人，未反映之後的補選、出缺或退黨。新竹縣 2026 年把竹北市拆成兩區，兩區都列出 2022 竹北選區的議員。
 - 各選區歷次縣市長結果是把鄉鎮（以村里切分的選區則用村里）開票數加總而得；2014 竹北市中崙里當時尚未設立，對不上屬正常。
 - 2022 嘉義市長採 12/18 重行選舉結果。
-- 地圖模式用標題旁的分段按鈕切換「開票／預測／歷史」；「開票」只在 `data/live.json` 有資料（或模擬）時出現，出現時自動切過去。「預測」（預設）只有在 data/predictions.json 填了預測的縣市／選區才依預測領先陣營與幅度上色，其餘白色；「歷史紀錄」以該區 2022 縣市長得票領先者上色。深淺代表領先幅度（0–20 個百分點）。
+- 地圖模式用標題旁的分段按鈕切換「開票／預測／歷史」；「開票」在沒有資料時顯示「開票尚未開始」，`data/live.json` 一有資料就自動切過去。「預測」（預設）只有在 data/predictions.json 填了預測的縣市／選區才依預測領先陣營與幅度上色，其餘白色；「歷史紀錄」以該區 2022 縣市長得票領先者上色。深淺代表領先幅度（0–20 個百分點）。
 
 ## 網站發布（GitHub Pages）
 網址：https://pychenbill.github.io/Election-Observe-Web/ ，由 `main` 分支根目錄直接發布（`.nojekyll` 讓 GitHub 不做 Jekyll 處理）。
@@ -86,3 +87,14 @@ tools/publish_predictions.sh 你的預測檔.json
 模擬：網址加 `?sim=1`（例如 https://pychenbill.github.io/Election-Observe-Web/?sim=1 ）會出現播放列，以我的預測為中心加上隨機誤差產生一場模擬開票（16:00 → 22:00），可播放、暫停、拖曳時間、調速度。`?sim=2`、`?sim=3` 換另一組亂數；`&t=0.5` 從中途開始、`&paused` 不自動播放。模擬只在瀏覽器裡算，不會寫入任何檔案。`python3 tools/build_preview.py --sim` 產生可直接播放的單檔預覽 `dist/preview_live.html`。
 
 開票模式的地圖著色可在側欄切換：「目前領先」（深淺＝開票進度，當選確定最深）或「與預測差距」（縣市：比我的預測表現更好的陣營，深淺＝領先幅度差距，滿 10 個百分點最深；議員選區：比預測多拿最多席的政黨）。議員尚未填入預測時，議員「預測」席次以 2022 政黨得票推估的基準比較。
+
+## 開票當晚（本機執行）
+需要：Git、Python 3（不用裝其他套件），以及能 push 到這個 repo 的 GitHub 登入。
+
+1. 用 VS Code（或任何方式）把 repo clone 到電腦，開終端機進到 repo 根目錄，先 `git pull`。
+2. 中選會開票網站上線後，把它背景讀的資料網址填進 `tools/live_fetch.py` 的 `SOURCES`，並補上 `convert()`。
+3. 先試：`python3 tools/live_fetch.py --once --dry-run`（Windows 用 `py tools/live_fetch.py --once --dry-run`），確認縣市與票數對得上、沒有警告。
+4. 正式：`python3 tools/live_fetch.py`，每 90 秒抓一次，票數有變才 commit + push 到 main，按 Ctrl+C 停止。電腦要保持開機、不要休眠。
+5. 備案：中選會抓不到時，直接手動編輯 `data/live.json`（格式見上），再執行 `python3 tools/live_fetch.py --push-only`。
+
+每次 push 後 GitHub Pages 約 1 分鐘重新部署，網頁每 60 秒檢查一次，所以觀眾看到的資料大約落後 2–3 分鐘。

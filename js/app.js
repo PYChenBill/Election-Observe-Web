@@ -793,7 +793,16 @@
     return state.live && state.live.source === "simulation" ? `<span class="mock">模擬資料</span>` : "";
   }
 
+  // 還沒有開票資料：開票分頁照常可點，顯示等待中
+  function liveWaitingHtml() {
+    return `<p class="eyebrow">${esc(state.meta.election)} · 投票日 ${state.meta.voteDate.replace(/-/g, "/")}</p>
+      <h2>開票尚未開始</h2>
+      <p class="muted">投票時間 8:00 至 16:00，16:00 起各投開票所開始計票。這一頁每分鐘自動檢查一次，有開票資料後地圖會自動切到開票，不用重新整理。</p>
+      <p class="muted">想先看開票時的樣子，可以在網址後面加 <code>?sim=1</code> 播放模擬開票。</p>`;
+  }
+
   function liveNationPanel(sorted, groupOf) {
+    if (!state.live) { panel.innerHTML = liveWaitingHtml(); return; }
     const mWon = {}, mLead = {}, mPred = {};
     sorted.forEach((c) => {
       const s = liveMayor(c);
@@ -973,6 +982,10 @@
   }
 
   function liveCountyPanel(c, all) {
+    if (!state.live) {
+      panel.innerHTML = `<button type="button" class="back" id="back">← 回到全臺</button><h2>${esc(c.name)}</h2>${liveWaitingHtml().replace(/<h2>.*?<\/h2>/, "<h3 class=\"sec\">開票尚未開始</h3>")}`;
+      return;
+    }
     const council = councilTally([state.byId[c.id]]);
     const strip = (s) => [
       ...PARTY_ORDER.flatMap((k) => Array(s.electedSeats[k] || 0).fill(`<i style="background:${party(k).color}"></i>`)),
