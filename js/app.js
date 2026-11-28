@@ -554,7 +554,7 @@
       </section>
       <section>
         <h4>議員${seatLabel(c)}</h4>
-        ${hemicycle(seatsOf(c), c.totalSeats)}
+        ${liveMode() && state.live ? liveHemicycle(c) : hemicycle(seatsOf(c), c.totalSeats)}
         <p class="tip-foot">議員應選 ${c.totalSeats} 席 · ${c.candidateCount} 位候選人</p>
       </section>
       <p class="tip-hint"><span class="tip-pin-off">點擊地圖查看議員選區</span><button type="button" class="tip-go tip-pin-on" data-go="${esc(c.id)}">查看議員選區 →</button></p>`;
@@ -570,9 +570,11 @@
   }
 
   // 半圓議席圖：依席次基準（或預測）上色，滑過顯示政黨席次
-  function hemicycle(sf, total) {
-    const keys = ["DPP", "NPP", "TPP", "IND", "KMT"].filter((k) => sf[k]);
-    const seats = keys.flatMap((k) => Array(sf[k]).fill(k));
+  // lead：開票中「領先」的席次，畫成淡色接在同黨當選席次後面
+  function hemicycle(sf, total, lead = null) {
+    const ld = lead || {};
+    const keys = ["DPP", "NPP", "TPP", "IND", "KMT"].filter((k) => sf[k] || ld[k]);
+    const seats = keys.flatMap((k) => [...Array(sf[k] || 0).fill(k), ...Array(ld[k] || 0).fill("~" + k)]);
     while (seats.length < total) seats.push(null);
     const rows = total <= 12 ? 2 : total <= 30 ? 3 : total <= 48 ? 4 : 5;
     const R = 92, r0 = R * 0.42, W2 = R * 2 + 12;
@@ -591,12 +593,14 @@
     pos.sort((p, q) => q.a - p.a);  // 由左到右分配，同黨聚在一起
     const gapMin = Math.min(...radii.map((rr, i) => (Math.PI * rr) / Math.max(1, counts[i] - 1)), (R - r0) / Math.max(1, rows - 1));
     const dr = Math.max(2.2, Math.min(7, gapMin * 0.42));
-    const mini = (k) => esc(k ? `${partyDot(k)}<b>${esc(party(k).name)}</b>　<span class="num">${sf[k]}</span> 席` : `未分配 <span class="num">${total - d3.sum(keys, (x) => sf[x])}</span> 席`);
+    const pk = (k) => (k && k[0] === "~" ? k.slice(1) : k);
+    const cnt = (k) => (lead ? `當選 <span class="num">${sf[k] || 0}</span>・領先 <span class="num">${ld[k] || 0}</span> 席` : `<span class="num">${sf[k]}</span> 席`);
+    const mini = (k) => esc(k ? `${partyDot(pk(k))}<b>${esc(party(pk(k)).name)}</b>　${cnt(pk(k))}` : `${lead ? "未開出" : "未分配"} <span class="num">${total - d3.sum(keys, (x) => (sf[x] || 0) + (ld[x] || 0))}</span> 席`);
     return `<div class="hemi-wrap"><svg class="hemi" viewBox="${-W2 / 2} ${-R - dr - 2} ${W2} ${R + 2 * dr + 6}" role="img" aria-label="議席圖 ${esc(seatSummary(sf))}">
-      ${pos.map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${dr.toFixed(1)}" fill="${seats[i] ? party(seats[i]).color : "none"}" class="${seats[i] ? "" : "empty"}" data-key="${seats[i] || "none"}" data-mt="${mini(seats[i])}"></circle>`).join("")}
+      ${pos.map((p, i) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${dr.toFixed(1)}" fill="${seats[i] ? party(pk(seats[i])).color : "none"}" class="${seats[i] ? (seats[i][0] === "~" ? "lead" : "") : "empty"}" data-key="${pk(seats[i]) || "none"}" data-mt="${mini(seats[i])}"></circle>`).join("")}
       <text x="0" y="-4" text-anchor="middle" class="hemi-total">${total}</text>
     </svg>
-    <p class="hemi-legend">${keys.map((k) => `<span data-key="${k}" data-mt="${mini(k)}">${partyDot(k)}${party(k).short} <b class="num">${sf[k]}</b></span>`).join("")}</p></div>`;
+    <p class="hemi-legend">${keys.map((k) => `<span data-key="${k}" data-mt="${mini(k)}">${partyDot(k)}${party(k).short} <b class="num">${sf[k] || 0}</b>${lead && ld[k] ? `<small class="num">+${ld[k]}</small>` : ""}</span>`).join("")}</p></div>`;
   }
 
   function switchTip(c) {
@@ -690,7 +694,14 @@
       : `<ul class="cands mayor">${m.candidates.map((x) => `<li>${ballot(x)}${partyDot(x.party)}${esc(x.name)}<small>${esc(x.partyName)}</small>${x.incumbent ? "<em>現任</em>" : ""}</li>`).join("")}</ul>`;
   }
 
+  // 開票模式：縣市議席圖改用開票結果（實心當選、淡色領先）
+  function liveHemicycle(c) {
+    const t = councilTally([c]);
+    return hemicycle(t.won, c.totalSeats, t.lead) + `<p class="tip-note">實心＝當選，淡色＝目前領先，數字後的 +n 為領先席次</p>`;
+  }
+
   function seatLabel(c) {
+    if (liveMode() && state.live) return "席次（開票結果）";
     return forecastMode() ? "席次預測" : "席次基準（依 2022 政黨得票推估）";
   }
 
@@ -753,7 +764,7 @@
     const max = Math.max(...s.list.map((x) => x.share), 1);
     return `${progressBar(s)}
       <ol class="bars with-votes">${s.list.map((x) => liveBarRow(x, max, pred[x.name], !x.elected && x.leading)).join("")}</ol>
-      <p class="tip-note">✓ 當選確定 · ○ 領先（目前排名在應選名額內） · 席次基準：${seatSummary(d.seatsByParty) || "—"}</p>`;
+      <p class="tip-note">✓ 當選（開票完畢依得票排名） · ○ 領先（目前排名在應選名額內） · 席次基準：${seatSummary(d.seatsByParty) || "—"}</p>`;
   }
   const gapClass = (g) => (Math.abs(g) < 2 ? "gap0" : Math.abs(g) < 5 ? "gap1" : "gap2");
 
