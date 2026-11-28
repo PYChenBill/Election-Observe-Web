@@ -298,7 +298,8 @@ def summary(live, real):
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    # git 的輸出是 UTF-8；Windows 中文版預設用 cp950 解碼會出錯，所以明確指定
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def push(message):
