@@ -109,7 +109,8 @@
     state.meta = meta;
     state.counties = counties;
     counties.forEach((c) => (state.byId[c.id] = c));
-    document.getElementById("updated").textContent = `資料更新 ${meta.updatedAt}`;
+    updateSyncLabel();
+    setInterval(updateSyncLabel, 15000);
     document.getElementById("mockflag").hidden = !!meta.hasPredictions;
     document.querySelectorAll("#modeseg [data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
@@ -133,9 +134,22 @@
   }
 
   // 新的開票資料：第一次收到時打開「開票」分頁並切過去，之後只更新顏色、圓點與側欄
+  // 標題列右側：有開票資料時顯示「資料同步」時間（開票資料最後寫入的時間，台灣時間）與距今幾分鐘
+  function updateSyncLabel() {
+    const el = document.getElementById("updated");
+    const t = state.live && state.live.updatedAt ? new Date(state.live.updatedAt) : null;
+    if (!t || isNaN(t)) { el.textContent = `資料更新 ${state.meta.updatedAt}`; el.className = ""; el.title = ""; return; }
+    const hms = state.live.updatedAt.slice(11, 19);
+    const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
+    el.className = "sync" + (mins >= 5 ? " is-stale" : "");
+    el.title = "開票資料最後一次從中選會同步的時間（台灣時間）；網頁每分鐘自動檢查一次";
+    el.innerHTML = `<i class="livedot" aria-hidden="true"></i>資料同步 <b class="num">${hms}</b>${mins < 1 ? "（剛剛）" : `（${mins} 分鐘前）`}${state.live.source === "simulation" ? "・模擬" : ""}`;
+  }
+
   async function onLiveFrame(frame) {
     state.live = frame;
     state.liveCache = {};
+    updateSyncLabel();
     if (!state.liveReady) {
       // 議員席次總表需要每個縣市的選區與候選人
       await Promise.all(state.counties.map(async (c) => (state.detail[c.id] ||= await API.getCounty(c.id))));
@@ -709,7 +723,7 @@
   function progressBar(s, unitLabel = "所") {
     const pct = s.progress * 100;
     return `<div class="prog" role="progressbar" aria-valuenow="${pct.toFixed(0)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
-      <p class="prog-note"><span class="num">${s.reported.toLocaleString()} / ${s.stations.toLocaleString()}</span> ${unitLabel}已開（<span class="num">${pct.toFixed(1)}%</span>）${liveClock() ? ` · 更新 <span class="num">${liveClock()}</span>` : ""}</p>`;
+      <p class="prog-note"><span class="num">${s.reported.toLocaleString()} / ${s.stations.toLocaleString()}</span> ${unitLabel}已開（<span class="num">${pct.toFixed(1)}%</span>）${liveClock() ? ` · 資料同步 <span class="num">${liveClock()}</span>` : ""}</p>`;
   }
   // 開票長條：實心為目前得票率，細線為我的預測得票率
   function liveBarRow(c, max, predShare, tag = "") {
@@ -812,7 +826,7 @@
     });
     const council = councilTally(sorted);
     panel.innerHTML = `
-      <p class="eyebrow">${esc(state.meta.election)} · 開票中${liveClock() ? ` · 更新 ${liveClock()}` : ""} ${liveTag()}</p>
+      <p class="eyebrow">${esc(state.meta.election)} · 開票中${liveClock() ? ` · 資料同步 ${liveClock()}` : ""} ${liveTag()}</p>
       <h2>2026 開票結果</h2>
       <h3 class="sec">縣市長（${sorted.length} 席）</h3>
       ${scoreBoard({ won: mWon, lead: mLead, pred: mPred, total: sorted.length }, "政黨")}
@@ -993,7 +1007,7 @@
     panel.innerHTML = `
       <button type="button" class="back" id="back">← 回到全臺</button>
       <h2>${esc(c.name)}</h2>
-      <p class="eyebrow">開票中${liveClock() ? ` · 更新 ${liveClock()}` : ""} ${liveTag()}</p>
+      <p class="eyebrow">開票中${liveClock() ? ` · 資料同步 ${liveClock()}` : ""} ${liveTag()}</p>
       <h3 class="sec">縣市長開票</h3>
       ${liveMayorBlock(state.byId[c.id])}
       <h3 class="sec">議員席次（應選 ${c.totalSeats} 席）</h3>

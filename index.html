@@ -224,6 +224,9 @@ body {
 .modeseg button[aria-checked="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px var(--shadow); }
 .modeseg button:focus-visible, .subseg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .modeseg button[hidden] { display: none; }
+.meta .sync { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }
+.meta .sync b { font-weight: 700; }
+.meta .sync.is-stale { color: var(--stamp); }
 .livedot { width: 7px; height: 7px; border-radius: 50%; background: var(--stamp); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
 .subseg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 8px 0 0; }
