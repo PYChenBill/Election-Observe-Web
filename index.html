@@ -224,6 +224,10 @@ body {
 .modeseg button[aria-checked="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px var(--shadow); }
 .modeseg button:focus-visible, .subseg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .modeseg button[hidden] { display: none; }
+.meta-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.livesrc { color: var(--muted); font-size: 12px; text-decoration: none; border-bottom: 1px solid var(--line); }
+.livesrc:hover, .livesrc:focus-visible { color: var(--stamp); border-color: currentColor; }
+@media (max-width: 860px) { .meta-stack { align-items: flex-start; } }
 .meta .sync { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }
 .meta .sync b { font-weight: 700; }
 .meta .sync.is-stale { color: var(--stamp); }
@@ -328,7 +332,7 @@ body {
     <button type="button" role="radio" data-mode="forecast" aria-checked="true">預測</button>
     <button type="button" role="radio" data-mode="history" aria-checked="false">歷史</button>
   </div>
-  <div class="meta"><span id="mockflag" class="mock" hidden>尚未填入預測</span><span id="updated"></span></div>
+  <div class="meta"><span id="mockflag" class="mock" hidden>尚未填入預測</span><span class="meta-stack"><a id="livesrc" class="livesrc" href="https://vote.cec.gov.tw/2026-local/zh-TW/indexP.html" target="_blank" rel="noopener" hidden>資料來源：中選會開票網站 ↗</a><span id="updated"></span></span></div>
 </header>
 
 <main class="layout">

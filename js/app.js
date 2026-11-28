@@ -138,6 +138,7 @@
   function updateSyncLabel() {
     const el = document.getElementById("updated");
     const t = state.live && state.live.updatedAt ? new Date(state.live.updatedAt) : null;
+    document.getElementById("livesrc").hidden = !(t && !isNaN(t) && state.live.source !== "simulation");
     if (!t || isNaN(t)) { el.textContent = `資料更新 ${state.meta.updatedAt}`; el.className = ""; el.title = ""; return; }
     const hms = state.live.updatedAt.slice(11, 19);
     const mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
