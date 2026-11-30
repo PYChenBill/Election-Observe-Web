@@ -9,6 +9,8 @@
 - `js/live.js`：即時開票。每分鐘讀 `data/live.json`；網址加 `?sim=1` 改播模擬開票（見下方）
 - `tools/live_fetch.py`：開票當晚在自己電腦上跑，抓中選會資料轉成 `data/live.json`，有變動才 push（見下方「開票當晚」）
 - `data/live.json`：開票資料（投票日前為空，「開票」分頁顯示「開票尚未開始」）；`data/live.sample.json` 為格式範例
+- `results.html`、`js/results.js`：2026 結果統計頁（縣市長當選政黨地圖 → 點縣市看各鄉鎮市區得票；側欄有選情摘要、投票概況、議員席次、與我的預測對照；可切換 2018／2022／2026）。網址 `results.html#2026/10017` 直接開到某年某縣市
+- `data/results.json`、`data/towns.topo.json`：結果頁資料與鄉鎮市區界，由 `python3 tools/build_results.py <db.cec.gov.tw 鏡像> <taiwan-atlas towns-mercator-10t.json>` 產生。2026 縣市長與議員取自 `data/live.json`（開票結束後的最終資料），各鄉鎮市區得票與投票概況在 `data/results/cec_2026_mayor_towns.json`、依婦女保障名額當選者在 `data/results/cec_2026_council_quota.json`（皆於 11/30 自中選會開票網站擷取）
 - `js/mock-api.js`：暫時後端。讀 `data/real/elections.json` 與 `data/predictions.json` 組出 API 回應；回傳格式即為正式 API 規格
 - `data/candidates_2026/<縣市代碼>.txt`：2026 登記參選人（選區|姓名|政黨，縣市長以「市長」為選區），取自島民觀察室 formosaobservatory.com（中選會登記名冊，截至 2026-10-08），再扣除中選會 2026-10-16 資格審定未通過的 10 名議員參選人（見 `data/candidates_2026/REMOVED.md`）。目前議員 1,492 人、縣市長 81 人，與中選會審定通過人數相符
 - `data/electors_2026.json`、`data/electors_2026.csv`：2026 各縣市與各議員選區選舉人數。含 2022 實際、2024 實際（依 2026 選區範圍重新加總）與 2026 估計；中選會 11/25 公告正式數字後填入 `official2026`。由 `tools/build_electors.py` 產生（方法寫在檔頭）

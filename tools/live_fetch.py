@@ -37,7 +37,7 @@ UA = "Mozilla/5.0 (personal election map; polling every 90s)"
 #   議員：  T1/{縣市代碼}{選區編號兩位}0000000000.html  例：T1/63000010000000000.html
 #           原住民選區改用 T2（平地）或 T3（山地）       例：T2/63000070000000000.html
 # 表格欄位：號次、姓名、性別、得票數、得票率%、推薦之政黨；表頭有「已送投票所數/總投票所數: a/b」。
-# 當選標記：網站 CSS 有 .electmark 樣式（當選註記），出現「當選」欄或 electmark 元素且有內容就算當選。
+# 當選標記：.electmark 欄位，◎ 當選、● 婦女保障名額當選、- 被婦女保障名額排除（未當選）。
 SOURCES = {
     "base": "https://vote.cec.gov.tw/2026-local/zh-TW/",
     "mayor": "TC/{c}000000000000.html",
@@ -109,7 +109,8 @@ class _TableParser(html.parser.HTMLParser):
         self.text.append(data)
         if self._cell is not None and not self._in_mark:  # 當選符號不算進姓名
             self._cell.append(data)
-        if self._in_mark and data.strip() and self._row is not None:
+        # 中選會註記：◎ 當選、● 依婦女保障名額當選、- 因婦女保障名額未當選（不算當選）
+        if self._in_mark and self._row is not None and any(ch in data for ch in "◎●"):
             self._mark = True
 
 
