@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>地方選舉結果統計</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 與預測地圖（index.html）同一套色票與版面：左側地圖、右側資訊欄，選票圈選章的紅色為唯一強調色 */
+:root {
+  --paper: #ECEFF2; --surface: #F8F9FA; --ink: #18202A; --muted: #5A6674; --line: #CBD2D9; --stamp: #C4352B;
+  --blank: #FFFFFF; --shadow: rgba(16, 24, 36, .32);
+  --display: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11161C; --surface: #19212A; --ink: #E5E9EE; --muted: #93A0AD; --line: #2B3540;
+    --stamp: #E35A4E; --blank: #D9DEE3; --shadow: rgba(0, 0, 0, .6); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #11161C; --surface: #19212A; --ink: #E5E9EE; --muted: #93A0AD; --line: #2B3540;
+  --stamp: #E35A4E; --blank: #D9DEE3; --shadow: rgba(0, 0, 0, .6); color-scheme: dark;
+}
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-block: 18px 12px; max-width: 1280px; margin: 0 auto; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.stampmark { width: 46px; height: 46px; flex: none; color: var(--stamp); transform: rotate(-10deg); }
+.brand h1 { margin: 0; font-family: var(--display); font-weight: 900; font-size: 24px; letter-spacing: .04em; text-wrap: balance; }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+.meta { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: var(--muted); font-size: 12px; }
+.meta a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+.meta a:hover, .meta a:focus-visible { color: var(--stamp); border-color: currentColor; }
+
+.pagenav { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.pagenav a, .pagenav span { font-size: 13px; color: var(--muted); text-decoration: none; border-radius: 7px; padding: 4px 14px; }
+.pagenav a:hover, .pagenav a:focus-visible { color: var(--ink); }
+.pagenav span { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px var(--shadow); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 24px; max-width: 1280px; margin: 0 auto; padding-block: 0 32px; }
+.mapwrap { min-width: 0; position: relative; }
+.maphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 32px; }
+.crumb { display: flex; align-items: baseline; gap: 8px; font-size: 15px; }
+.crumb a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+.crumb a:hover { color: var(--ink); }
+.crumb strong { font-family: var(--display); font-size: 18px; }
+
+/* 年份切換 */
+.yearseg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.yearseg button { font: inherit; font-family: var(--mono); font-size: 13px; color: var(--muted); background: none; border: 0; border-radius: 7px; padding: 3px 14px; cursor: pointer; }
+.yearseg button[aria-checked="true"] { background: var(--surface); color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px var(--shadow); }
+.yearseg button:focus-visible, .subseg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+#map { display: block; width: 100%; height: auto; max-height: calc(100vh - 130px); touch-action: manipulation; }
+#map path.region { stroke: var(--paper); stroke-width: calc(var(--stroke, 1) * 1px); vector-effect: non-scaling-stroke; stroke-linejoin: round;
+  cursor: pointer; transform-box: fill-box; transition: transform .2s ease, filter .2s ease, opacity .35s ease, fill .3s, fill-opacity .3s; outline: none; }
+#map path.region.is-hover, #map path.region:focus-visible {
+  transform: translate(0, calc(var(--lift, 3.5px) * -1));
+  filter: drop-shadow(0 var(--lift, 3.5px) calc(var(--lift, 3.5px) * 1.6) var(--shadow));
+}
+#map path.region:focus-visible { stroke: var(--ink); }
+#map path.comp { fill: none; stroke: var(--muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .6; transition: opacity .3s; pointer-events: none; }
+#map path.flipmark { fill: none; stroke: var(--stamp); stroke-width: 2.2px; vector-effect: non-scaling-stroke; pointer-events: none; transition: opacity .3s; }
+#map.is-zoomed path.flipmark { opacity: 0; }
+#map.is-zoomed path.county { opacity: .14; }
+#map.is-zoomed path.county.is-current { opacity: 0; pointer-events: none; }
+#map.is-zoomed path.county.is-neighbor { opacity: .26; }
+#map.is-zoomed path.county.is-hover:not(.is-current) { opacity: .42; }
+#map.is-zoomed path.comp { opacity: 0; }
+#map path.town { stroke-width: calc(var(--stroke, 1) * 1.2px); }
+
+/* 側欄 */
+.panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 10px; align-self: start;
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 40px); overflow-y: auto; }
+.panel h2 { font-family: var(--display); font-weight: 900; font-size: 26px; margin: 0 0 2px; letter-spacing: .03em; }
+.eyebrow { margin: 0 0 10px; color: var(--muted); font-size: 12px; letter-spacing: .05em; }
+.sec { font-size: 12px; letter-spacing: .1em; color: var(--muted); font-weight: 500; margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid var(--line);
+  display: flex; justify-content: space-between; gap: 8px; }
+.sec span { letter-spacing: 0; }
+.muted { color: var(--muted); font-size: 12px; margin: 6px 0; }
+.back { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 0; margin-bottom: 8px; cursor: pointer; }
+.back:hover, .back:focus-visible { color: var(--stamp); }
+.pdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; flex: none; }
+
+.tally { display: flex; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+.tally-item { flex: 1 1 0; min-width: 64px; border-top: 4px solid var(--c); padding-top: 4px; font-size: 12px; color: var(--muted); }
+.tally-item .num { display: block; font-size: 26px; line-height: 1.1; color: var(--ink); }
+.tally-item .num small { font-size: 12px; margin-left: 4px; color: var(--muted); }
+.delta.up { color: var(--stamp); }
+
+.winner { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; flex-wrap: wrap; }
+.winner b { font-family: var(--display); font-size: 22px; font-weight: 900; }
+.winner .num { font-size: 22px; }
+.stampbadge { display: inline-block; font-size: 11px; font-weight: 700; color: var(--stamp); border: 1.5px solid var(--stamp); border-radius: 4px; padding: 0 5px; transform: rotate(-4deg); }
+
+.bars { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.bars li { display: grid; grid-template-columns: 7.8em minmax(40px, 1fr) 3.6em 5.8em; gap: 8px; align-items: center; font-size: 12.5px; }
+.bar-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; }
+.bar-label .ok { width: 1.1em; color: var(--stamp); flex: none; }
+.bar-track { position: relative; height: 10px; background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 5px; }
+.bar-fill { display: block; height: 100%; border-radius: 5px; transition: width .5s ease; }
+.pred-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); opacity: .75; }
+.bars .num { text-align: right; font-size: 12px; }
+.bars .votes { color: var(--muted); }
+.bar-note { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.bar-note i { display: inline-block; width: 2px; height: 12px; background: var(--ink); opacity: .75; }
+
+.summary { margin: 0; font-size: 13.5px; line-height: 1.85; }
+.summary b { font-weight: 700; }
+.kv { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.kv th, .kv td { padding: 3px 4px; border-top: 1px solid var(--line); }
+.kv thead th { border-top: 0; font-size: 10.5px; color: var(--muted); font-weight: 400; text-align: right; }
+.kv thead th:first-child, .kv tbody th { text-align: left; font-weight: 500; }
+.kv td { text-align: right; }
+.kv td.up { color: var(--stamp); }
+.kv td.down { color: var(--muted); }
+.verdict { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 3px; padding: 0 5px; }
+.verdict.hit { color: var(--surface); background: var(--muted); }
+.verdict.miss { color: var(--surface); background: var(--stamp); }
+.flip { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--surface); background: var(--stamp); border-radius: 3px; padding: 0 4px; }
+
+.seatbar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; gap: 1px; margin: 4px 0 6px; }
+.seatbar span { min-width: 0; }
+.seatstrip { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0; }
+.seatstrip i { width: 10px; height: 10px; border-radius: 50%; }
+details.dlist { margin: 6px 0 0; font-size: 12.5px; }
+details.dlist summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+details.dlist ul { list-style: none; margin: 6px 0 0; padding: 0; }
+details.dlist li { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; padding: 3px 0; border-top: 1px dotted var(--line); }
+details.dlist li small { color: var(--muted); }
+.who-list { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.who-list span { display: inline-flex; align-items: center; white-space: nowrap; }
+.who-list em { font-style: normal; font-size: 10px; color: var(--stamp); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
+
+.rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.rows-head, .row { display: grid; grid-template-columns: minmax(3.6em, .9fr) minmax(0, 1.5fr) 3.6em 3.6em 3.2em; gap: 6px; align-items: center; }
+.rows-head { font-size: 10.5px; color: var(--muted); padding: 0 4px 3px; }
+.rows-head span:nth-child(n+3) { text-align: right; }
+.row { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding: 6px 4px; cursor: pointer; border-radius: 4px; }
+.row:hover, .row.is-hover, .row:focus-visible { background: color-mix(in srgb, var(--stamp) 8%, transparent); outline: none; }
+.row-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-who { display: flex; align-items: center; gap: 4px; white-space: nowrap; overflow: hidden; font-size: 13px; }
+.row-who > span { overflow: hidden; text-overflow: ellipsis; }
+.row .num { text-align: right; font-size: 12px; color: var(--muted); }
+.row .num.ink { color: var(--ink); }
+.row.town { cursor: default; }
+.rows-head.miss, .row.miss { grid-template-columns: minmax(3.6em, .8fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 3.2em; }
+.rows-head.miss span:nth-child(2), .rows-head.miss span:nth-child(3) { text-align: left; }
+
+.subseg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.subseg > span { margin-right: 4px; }
+.subseg button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 7px; padding: 2px 10px; cursor: pointer; }
+.subseg button[aria-checked="true"] { border-color: var(--stamp); color: var(--stamp); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 10px 0 0; align-items: center; }
+.legend .ramp { display: inline-flex; width: 64px; height: 8px; border-radius: 2px; overflow: hidden; }
+.legend .ramp i { flex: 1; }
+.legend p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 11.5px; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+/* 滑鼠提示 */
+.minitip { position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--paper); border-radius: 8px; padding: 8px 11px;
+  font-size: 12px; line-height: 1.55; box-shadow: 0 8px 22px -6px var(--shadow); max-width: min(300px, calc(100vw - 24px)); }
+.minitip h3 { margin: 0 0 2px; font-family: var(--display); font-size: 15px; font-weight: 900; }
+.minitip .sub { opacity: .85; font-size: 11px; margin: 0 0 4px; }
+.minitip table { border-collapse: collapse; width: 100%; }
+.minitip td { padding: 1px 0 1px 10px; text-align: right; white-space: nowrap; }
+.minitip td:first-child { padding-left: 0; text-align: left; }
+.minitip .pdot { outline: 1px solid var(--paper); }
+.minitip .foot { margin: 4px 0 0; opacity: .9; font-size: 11px; }
+.minitip .flip { margin-left: 6px; }
+
+.foot { max-width: 1280px; margin: 0 auto; padding-block: 0 24px; color: var(--muted); font-size: 12px; }
+.foot p { margin: 0 0 6px; max-width: 80ch; }
+.error { color: var(--stamp); }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .panel { position: static; max-height: none; }
+  #map { max-height: 72vh; }
+  .meta { margin-left: 0; align-items: flex-start; }
+}
+@media (max-width: 480px) {
+  .bars li { grid-template-columns: 6.6em minmax(30px, 1fr) 3.4em 5.2em; gap: 6px; }
+  .rows-head, .row { grid-template-columns: minmax(3.2em, .9fr) minmax(0, 1.4fr) 3.4em 3.4em 3em; gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg class="stampmark" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><filter id="ink" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="1" seed="7" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.3 1.55" result="m"/>
+        <feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs>
+      <g fill="currentColor" filter="url(#ink)">
+        <path fill-rule="evenodd" d="M50 4a46 46 0 1 1 0 92a46 46 0 1 1 0-92zm0 9a37 37 0 1 0 0 74a37 37 0 1 0 0-74z"/>
+        <rect x="40" y="18" width="13" height="64" rx="1.5"/>
+        <rect x="51" y="39" width="25" height="12" rx="1.5" transform="rotate(32 51 45)"/>
+      </g>
+    </svg>
+    <div>
+      <h1>地方選舉結果統計</h1>
+      <p>2026 九合一選舉 · 開票結果與我的預測對照</p>
+    </div>
+  </div>
+  <nav class="pagenav" aria-label="頁面">
+    <a href="./">預測地圖</a>
+    <span aria-current="page">結果統計</span>
+  </nav>
+  <div class="meta">
+    <a href="https://vote.cec.gov.tw/2026-local/zh-TW/indexP.html" target="_blank" rel="noopener">資料來源：中選會開票網站 ↗</a>
+    <span id="updated"></span>
+  </div>
+</header>
+
+<main class="layout">
+  <div class="mapwrap">
+    <div class="maphead">
+      <nav class="crumb" id="crumb" aria-label="目前位置"></nav>
+      <div class="yearseg" id="yearseg" role="radiogroup" aria-label="選舉年份">
+        <button type="button" role="radio" data-year="2018" aria-checked="false">2018</button>
+        <button type="button" role="radio" data-year="2022" aria-checked="false">2022</button>
+        <button type="button" role="radio" data-year="2026" aria-checked="true">2026</button>
+      </div>
+    </div>
+    <svg id="map" role="img" aria-label="各縣市長選舉結果地圖"></svg>
+  </div>
+  <aside class="panel" id="panel" aria-live="polite"><p class="muted">載入中…</p></aside>
+</main>
+<footer class="foot">
+  <p>2026 結果：中選會開票網站（開票結束後資料，2026 年 11 月 29 日 00:41 同步；各鄉鎮市區得票與投票率 11 月 30 日擷取）。議員當選以中選會註記為準，「婦」為依婦女保障名額當選。正式結果以中選會公告為準。</p>
+  <p>2018、2022：中選會選舉資料庫開票檔。2022 嘉義市長為 12 月 18 日重行選舉。改制前後名稱不同的鄉鎮市區（如員林鎮、員林市）視為同一區。</p>
+  <p>我的預測：投票前封關的 data/predictions.json，投票後未修改。地圖深淺代表勝選幅度（0–20 個百分點）。邊界：內政部鄉鎮市區界（taiwan-atlas）。</p>
+</footer>
+<div class="minitip" id="tip" role="tooltip" hidden></div>
+
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="js/results.js"></script>
+</body>
+</html>
